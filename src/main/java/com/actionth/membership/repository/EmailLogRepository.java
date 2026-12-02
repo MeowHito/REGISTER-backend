@@ -28,6 +28,8 @@ public interface EmailLogRepository extends JpaRepository<EmailLog, Long> {
 
     long countBySendStatus(String status);
 
+    long countByOrderIdAndSubjectStartingWith(String orderId, String subjectPrefix);
+
     @Query("SELECT COUNT(e) FROM EmailLog e WHERE e.sendStatus = 'SENT' AND e.sentAt >= :startOfDay")
     long countSentToday(@Param("startOfDay") OffsetDateTime startOfDay);
 

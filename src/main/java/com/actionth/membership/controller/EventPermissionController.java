@@ -35,7 +35,7 @@ public class EventPermissionController {
             @RequestParam("id") String id,
             @RequestParam(value = "paging", required = false) String pagingJson) throws JsonProcessingException {
         eventAccessService.assertCanByEventUuid(id, EventAccessService.Access.READ);
-        PagingData paging = null;
+        PagingData paging = PagingData.builder().page(0).size(20).build();
         if (pagingJson != null) {
             paging = mapper.readValue(pagingJson, PagingData.class);
         }

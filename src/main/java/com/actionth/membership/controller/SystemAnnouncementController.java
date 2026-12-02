@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,7 +25,7 @@ public class SystemAnnouncementController {
     @GetMapping
     public Response<Page<SystemAnnouncementDTO>> getAll(
             @RequestParam(value = "paging", required = false) String pagingJson) throws JsonProcessingException {
-        PagingData paging = null;
+        PagingData paging = PagingData.builder().page(0).size(20).build();
         if (pagingJson != null) {
             paging = mapper.readValue(pagingJson, PagingData.class);
         }
@@ -36,18 +37,21 @@ public class SystemAnnouncementController {
         return new Response<>(systemAnnouncementService.findByUuid(id), "Success", true);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public Response<Void> create(@RequestBody SystemAnnouncementDTO dto) {
         systemAnnouncementService.create(dto);
         return new Response<>(null, "System announcement created successfully", true);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping
     public Response<Void> update(@RequestBody SystemAnnouncementDTO dto) {
         systemAnnouncementService.update(dto);
         return new Response<>(null, "System announcement updated successfully", true);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{uuid}")
     public Response<Void> delete(@PathVariable String uuid) {
         systemAnnouncementService.delete(uuid);

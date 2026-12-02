@@ -38,7 +38,7 @@ public interface EventRepository extends JpaRepository<Event, Integer>, JpaSpeci
     List<EventOrganizerProjection> findEventByOrganizer(@Param("uuid") String uuid);
 
     @Query("""
-            SELECT DISTINCT e.uuid AS uuid, e.name AS name, e.eventDate AS eventDate
+            SELECT DISTINCT e.uuid AS uuid, e.name AS name, e.eventDate AS eventDate, e.createdTime AS createdTime
             FROM Event e
             LEFT JOIN e.organizer o
             LEFT JOIN e.eventPermissions ep

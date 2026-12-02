@@ -880,6 +880,24 @@ public class PaymentWebhookService {
         return variables;
     }
 
+    /**
+     * Variables for the registration-confirm (pay-later) email, built only from the saved order so a
+     * caller cannot inject its own amounts or payment link.
+     */
+    public Map<String, Object> buildRegistrationConfirmVariables(Orders order, String paymentLink) {
+        Map<String, Object> variables = new HashMap<>();
+        initializeDefaultVariables(variables);
+        populateEventInfo(variables, order);
+        processApplicantsAndTotals(variables, order);
+        variables.put("orderNo", order.getOrderNo());
+        variables.put("grandTotal", order.getTotalPrice() != null ? order.getTotalPrice() : 0.0);
+        variables.put("paymentLink", paymentLink);
+        OffsetDateTime created = order.getCreatedTime() != null ? order.getCreatedTime() : OffsetDateTime.now();
+        variables.put("dateRegister", created.atZoneSameInstant(ZoneId.of("Asia/Bangkok"))
+                .format(DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm น.", new Locale("th", "TH"))));
+        return variables;
+    }
+
     private void initializeDefaultVariables(Map<String, Object> variables) {
         variables.put("eventName", "-");
         variables.put("coverImg", "");

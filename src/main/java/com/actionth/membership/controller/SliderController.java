@@ -10,6 +10,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
@@ -27,7 +28,7 @@ public class SliderController {
     @GetMapping
     public Response<Page<SliderDTO>> getSlidersWithPagination(
             @RequestParam(value = "paging", required = false) String pagingJson) throws JsonProcessingException {
-        PagingData paging = null;
+        PagingData paging = PagingData.builder().page(0).size(20).build();
         if (pagingJson != null) {
             paging = mapper.readValue(pagingJson, PagingData.class);
         }
@@ -39,6 +40,7 @@ public class SliderController {
         return new Response<>(sliderService.findByUuid(id), "Slider retrieved successfully", true);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public Response<Void> createSlider(@Valid @RequestBody SliderDTO slider) {
         try {
@@ -51,6 +53,7 @@ public class SliderController {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping
     public Response<Void> updateSlider(@Valid @RequestBody SliderDTO slider) {
         try {
@@ -63,6 +66,7 @@ public class SliderController {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public Response<Void> deleteSlider(
             @PathVariable String id,
@@ -77,6 +81,7 @@ public class SliderController {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/reorder")
     public Response<Void> reorderSliders(@Valid @RequestBody SliderReorderDTO reorderDTO) {
         try {

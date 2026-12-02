@@ -42,7 +42,7 @@ public class OrderHistoryController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime endDate,
             @RequestParam(required = false) String eventId,
             @RequestParam(value = "paging", required = false) String pagingJson) throws JsonProcessingException {
-        PagingData paging = null;
+        PagingData paging = PagingData.builder().page(0).size(20).build();
         if (pagingJson != null) {
             paging = mapper.readValue(pagingJson, PagingData.class);
         }

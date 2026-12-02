@@ -210,12 +210,6 @@ public class EventPermissionServiceImpl implements EventPermissionService {
         List<InviteResultDto> sent = new ArrayList<>();
         List<InviteResultDto> failed = new ArrayList<>();
 
-        if (request.getInvitees() == null || request.getInvitees().isEmpty()) {
-            return InviteResponseDto.builder().sent(sent).failed(failed).build();
-        }
-
-        String inviterName = resolveInviterName();
-
         String ownerUuid = event.getOrganizer() != null ? event.getOrganizer().getUuid() : null;
 
         User currentUser = userService.getCurrentUserSession();
@@ -227,6 +221,12 @@ public class EventPermissionServiceImpl implements EventPermissionService {
         if (!isAdmin && !"owner".equals(callerRole) && !"admin".equals(callerRole)) {
             throw new BusinessException("Only owner or admin can invite members");
         }
+
+        if (request.getInvitees() == null || request.getInvitees().isEmpty()) {
+            return InviteResponseDto.builder().sent(sent).failed(failed).build();
+        }
+
+        String inviterName = resolveInviterName();
 
         for (InviteRequest.InviteItem invite : request.getInvitees()) {
             if (invite.getRole() == null || !VALID_ROLES.contains(invite.getRole())) {

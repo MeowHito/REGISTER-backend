@@ -265,6 +265,11 @@ public class UserServiceImpl implements UserService {
 
         if (Boolean.TRUE.equals(userDto.getTranferApprover()) &&
                 userDto.getApproverId() != null) {
+            // Only the current approver (or an admin) may hand the role over; otherwise any
+            // account could make itself or a friend the signer printed on contracts.
+            if (!isAdmin && !Boolean.TRUE.equals(user.getIsApprover())) {
+                throw new ValidationException("เฉพาะผู้อนุมัติปัจจุบันหรือผู้ดูแลระบบเท่านั้นที่โอนสิทธิ์ผู้อนุมัติได้");
+            }
             User tranferUser = userRepository.findByUuid(userDto.getApproverId())
                     .orElseThrow(() -> new ResourceNotFoundException("Tranfer User not found"));
             tranferUser.setIsApprover(true);

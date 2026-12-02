@@ -9,6 +9,8 @@ import java.sql.Timestamp;
 import java.time.format.DateTimeFormatter;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriUtils;
 
+import com.actionth.membership.exception.BusinessException;
 import com.actionth.membership.response.Response;
 import com.actionth.membership.service.AWSService;
 import com.actionth.membership.service.CouponService;
@@ -63,14 +66,48 @@ public class FileController {
 	@Autowired
 	private CouponService couponService;
 
+	/** Folders the front end uploads into (see the `prefix` values in the back-office / registration pages). */
+	private static final Set<String> ALLOWED_UPLOAD_PREFIXES = Set.of(
+			"userData", "contract", "slider", "announcement", "event", "help-request", "questionnaire");
+
+	private static final Set<String> ALLOWED_UPLOAD_EXTENSIONS = Set.of(
+			"jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "pdf",
+			"doc", "docx", "xls", "xlsx", "csv", "txt", "ppt", "pptx", "zip");
+
+	private static boolean isAllowedUploadPrefix(String prefix) {
+		if (prefix == null || !prefix.matches("[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*")) {
+			return false;
+		}
+		return ALLOWED_UPLOAD_PREFIXES.contains(prefix.split("/")[0]);
+	}
+
 	@PostMapping(path = "/uploadFile")
 	public ResponseEntity<Response<String>> uploadFile(
 			@RequestParam("prefix") String prefix,
 			@RequestParam("file") MultipartFile multipartFile,
 			@RequestParam(value = "isPublic", required = false) Boolean isPublic) throws IllegalStateException, IOException {
 
-		// ตรวจสอบชื่อไฟล์ต้นฉบับ
+		// Any signed-in account (runners included) can reach this, so the destination folder and
+		// the file type are pinned instead of trusting the client.
+		if (!isAllowedUploadPrefix(prefix)) {
+			throw new BusinessException("โฟลเดอร์ปลายทางไม่ถูกต้อง");
+		}
+		if (multipartFile.isEmpty()) {
+			throw new BusinessException("ไม่พบไฟล์ที่อัปโหลด");
+		}
+
+		// ตรวจสอบชื่อไฟล์ต้นฉบับ (ตัด path ทุกแบบออก เหลือแค่ชื่อไฟล์)
 		String fileName = Optional.ofNullable(multipartFile.getOriginalFilename()).orElse("");
+		fileName = fileName.replace('\\', '/');
+		fileName = fileName.substring(fileName.lastIndexOf('/') + 1).replaceAll("[^\\p{L}\\p{M}\\p{N}._ -]", "_");
+		if (fileName.isBlank() || fileName.startsWith(".")) {
+			throw new BusinessException("ชื่อไฟล์ไม่ถูกต้อง");
+		}
+		int dot = fileName.lastIndexOf('.');
+		String ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+		if (!ALLOWED_UPLOAD_EXTENSIONS.contains(ext)) {
+			throw new BusinessException("ไม่รองรับไฟล์ชนิดนี้");
+		}
 		Timestamp timestamp = new Timestamp(System.currentTimeMillis());
 
 		// แยกชื่อไฟล์และส่วนขยาย
@@ -296,6 +333,8 @@ public class FileController {
 					.filename("coupon_details_" + encodedTitle + ".xlsx").build();
 			headers.setContentDisposition(contentDisposition);
 
+		} catch (org.springframework.security.access.AccessDeniedException ex) {
+			throw ex;
 		} catch (Exception ex) {
 			headers.setContentType(MediaType.APPLICATION_JSON);
 			Response<Object> response = Response.builder().success(false).message("An error occurred").data(ex.getMessage())
