@@ -46,20 +46,16 @@ public class EmailService {
     @Value("${app.support-mail-cc}")
     private String supportMailCc;
 
-    @Value("${app.env}")
-    private String appEnv;
+    /** Front-end origin for links in emails (reset password, invite). Prod: APP_FE_URL=https://race.action.in.th */
+    @Value("${app.fe-url}")
+    private String feUrl;
 
     private String hostName;
 
     @PostConstruct
     public void init() {
-        if ("PROD".equals(appEnv)) {
-            hostName = "https://register.action.in.th";
-        } else if ("UAT".equals(appEnv)) {
-            hostName = "https://membership.testuiapp.com";
-        } else {
-            hostName = "http://localhost:8888";
-        }
+        // Was hard-coded per env and pointed prod links at the retired register.action.in.th site.
+        hostName = feUrl.replaceAll("/+$", "");
     }
 
     public void sendResetPasswordMail(String to, String username, String uuid) {
