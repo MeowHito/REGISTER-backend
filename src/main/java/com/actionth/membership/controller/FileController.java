@@ -38,9 +38,14 @@ import com.actionth.membership.service.EventAccessService;
 import com.actionth.membership.service.EventAccessService.Access;
 import com.actionth.membership.service.EventService;
 import com.actionth.membership.service.ExcelGeneratorService;
+import com.actionth.membership.service.OrganizerTaxExportService;
+import com.actionth.membership.utils.ExportDateTimeUtils;
+
+import lombok.extern.slf4j.Slf4j;
 import com.actionth.membership.service.ParticipantService;
 import com.actionth.membership.service.SummaryReportService;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/file")
 public class FileController {
@@ -65,6 +70,9 @@ public class FileController {
 
 	@Autowired
 	private CouponService couponService;
+
+	@Autowired
+	private OrganizerTaxExportService organizerTaxExportService;
 
 	/** Folders the front end uploads into (see the `prefix` values in the back-office / registration pages). */
 	private static final Set<String> ALLOWED_UPLOAD_PREFIXES = Set.of(
@@ -246,6 +254,34 @@ public class FileController {
 		}
 
 		return new ResponseEntity<>(body, headers, HttpStatus.OK);
+	}
+
+	/** Organizers' tax and bank details with what their events took in, by payment date. Admin only. */
+	@PreAuthorize("hasRole('ADMIN')")
+	@GetMapping("/exportOrganizerTaxExcel")
+	public ResponseEntity<byte[]> exportOrganizerTaxExcel(
+			@RequestParam("startDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime startDate,
+			@RequestParam("endDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime endDate) {
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+		headers.setAccessControlExposeHeaders(ExcelGeneratorService.ACCESS_HEADERS);
+		try {
+			byte[] body = excelGeneratorService
+					.generateCustomExcelForMultipleSheets(organizerTaxExportService.build(startDate, endDate));
+			DateTimeFormatter day = DateTimeFormatter.ofPattern("yyyyMMdd");
+			String range = ExportDateTimeUtils.toBangkok(startDate).format(day) + "-"
+					+ ExportDateTimeUtils.toBangkok(endDate).format(day);
+			headers.setContentDisposition(ContentDisposition.builder("attachment")
+					.filename("Organizer_Tax_" + range + ".xlsx").build());
+			return new ResponseEntity<>(body, headers, HttpStatus.OK);
+		} catch (Exception ex) {
+			log.error("Organizer tax export failed", ex);
+			headers.setContentType(MediaType.APPLICATION_JSON);
+			Response<Object> response = Response.builder().success(false).message("An error occurred").build();
+			return new ResponseEntity<>(excelGeneratorService.buildResponseData(response).getBytes(), headers,
+					HttpStatus.OK);
+		}
 	}
 
 	@PreAuthorize("hasRole('ADMIN')")

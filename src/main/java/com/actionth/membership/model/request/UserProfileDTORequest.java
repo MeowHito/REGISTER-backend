@@ -51,6 +51,14 @@ public class UserProfileDTORequest {
     private String shippingDistrict;
     private String shippingZipcode;
 
+    // Organizer tax / payout details. null = leave unchanged, "" = clear.
+    private String taxpayerType;
+    private String taxId;
+    private String branchCode;
+    private String bankName;
+    private String bankAccountName;
+    private String bankAccountNo;
+
     private Boolean isApprover;
     /** Admin-only: may activate organizer sign-ups. */
     private Boolean canApproveOrganizer;

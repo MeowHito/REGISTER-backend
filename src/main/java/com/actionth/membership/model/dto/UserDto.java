@@ -52,6 +52,13 @@ public class UserDto {
     private String shippingDistrict;
     private String shippingZipcode;
 
+    private String taxpayerType;
+    private String taxId;
+    private String branchCode;
+    private String bankName;
+    private String bankAccountName;
+    private String bankAccountNo;
+
     private RoleViewDto role;
 
     private String thumbPictureUrl;

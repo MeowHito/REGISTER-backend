@@ -3,6 +3,7 @@ package com.actionth.membership.service.impl;
 import com.actionth.membership.service.NotificationService;
 import com.actionth.membership.exception.ResourceNotFoundException;
 import com.actionth.membership.exception.ValidationException;
+import com.actionth.membership.utils.TaxInfoUtils;
 import com.actionth.membership.model.PagingData;
 import com.actionth.membership.model.Role;
 import com.actionth.membership.model.User;
@@ -209,6 +210,13 @@ public class UserServiceImpl implements UserService {
 
         user.setRole(role);
 
+        // Tax / payout details are organizer-only; validate them, and drop them for anyone else.
+        boolean organizer = "organizer".equalsIgnoreCase(userDto.getRole());
+        TaxInfoUtils.apply(user, organizer
+                ? new TaxInfoUtils.TaxInfo(userDto.getTaxpayerType(), userDto.getTaxId(), userDto.getBranchCode(),
+                        userDto.getBankName(), userDto.getBankAccountName(), userDto.getBankAccountNo())
+                : new TaxInfoUtils.TaxInfo(null, null, null, null, null, null), false);
+
         User saved = userRepository.save(user);
         if ("organizer".equalsIgnoreCase(userDto.getRole())) {
             notificationService.organizerPending(saved);
@@ -262,6 +270,9 @@ public class UserServiceImpl implements UserService {
         user.setShippingAmphoe(userDto.getShippingAmphoe());
         user.setShippingDistrict(userDto.getShippingDistrict());
         user.setShippingZipcode(userDto.getShippingZipcode());
+        TaxInfoUtils.apply(user, new TaxInfoUtils.TaxInfo(userDto.getTaxpayerType(), userDto.getTaxId(),
+                userDto.getBranchCode(), userDto.getBankName(), userDto.getBankAccountName(),
+                userDto.getBankAccountNo()), true);
 
         if (Boolean.TRUE.equals(userDto.getTranferApprover()) &&
                 userDto.getApproverId() != null) {

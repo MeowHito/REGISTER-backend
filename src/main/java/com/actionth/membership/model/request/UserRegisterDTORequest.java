@@ -15,4 +15,17 @@ public class UserRegisterDTORequest {
     private String companyName;
     private String role;
 
+    // Organizer-only, all optional at sign-up.
+    private String address;
+    private String province;
+    private String amphoe;
+    private String district;
+    private String zipcode;
+    private String taxpayerType;
+    private String taxId;
+    private String branchCode;
+    private String bankName;
+    private String bankAccountName;
+    private String bankAccountNo;
+
 }

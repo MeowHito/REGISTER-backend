@@ -27,6 +27,10 @@ public interface UserRepository extends JpaRepository<User, Integer>, JpaSpecifi
     @Query("SELECT u FROM User u WHERE u.active = true AND u.role.role = :role")
     List<User> findAllActiveUsersByRole(@Param("role") String role);
 
+    /** Every organizer account, approved or not, for the tax export. */
+    @Query("SELECT u FROM User u WHERE u.role.roleType = 'organizer' ORDER BY u.companyName, u.firstName")
+    List<User> findAllOrganizers();
+
     @Query("SELECT u FROM User u WHERE u.active = true AND u.role.roleType = :roleType")
     List<User> findAllActiveUsersByRoleType(@Param("roleType") String roleType);
 

@@ -80,6 +80,26 @@ public class User extends StandardFields {
     private String shippingDistrict;
     private String shippingZipcode;
 
+    // Organizer tax and payout details (optional; organizers fill them at sign-up or in /setting).
+    // The tax address is the address/province/amphoe/district/zipcode block above.
+    /** INDIVIDUAL (บุคคลธรรมดา) or JURISTIC (นิติบุคคล). */
+    @Column(length = 16)
+    private String taxpayerType;
+    /** 13-digit taxpayer id, digits only. */
+    @Column(length = 13)
+    private String taxId;
+    /** 5-digit branch, "00000" = head office; juristic persons only. */
+    @Column(length = 5)
+    private String branchCode;
+    /** Thai bank name as shown to users, e.g. "ธนาคารกสิกรไทย". */
+    @Column(length = 100)
+    private String bankName;
+    @Column(length = 150)
+    private String bankAccountName;
+    /** Digits only. */
+    @Column(length = 20)
+    private String bankAccountNo;
+
     private Boolean isApprover;
 
     /** Admin-only: may activate organizer sign-ups and receives the "organizer pending" bell. */

@@ -11,6 +11,7 @@ import com.actionth.membership.model.Event;
 import com.actionth.membership.model.OrderDetail;
 import com.actionth.membership.utils.ShirtUtils;
 import com.actionth.membership.model.Orders;
+import com.actionth.membership.model.User;
 import com.actionth.membership.model.dto.CountryStateDto;
 import com.actionth.membership.model.dto.EventViewDto;
 import com.actionth.membership.model.dto.OrderDetailDto;
@@ -19,6 +20,7 @@ import com.actionth.membership.model.dto.UserDto;
 import com.actionth.membership.model.request.CouponDTO;
 import com.actionth.membership.model.request.OrderDetailRequest;
 import com.actionth.membership.model.request.OrderRequest;
+import com.actionth.membership.model.request.UserRegisterDTORequest;
 
 @Configuration
 public class ModelMapperConfig {
@@ -33,6 +35,16 @@ public class ModelMapperConfig {
                 skip().setEvent(null);
                 skip().setOldEvent(null);
                 skip().setId(null);
+            }
+        });
+
+        // Sign-up: never let a request field reach the int primary key ("taxId" would, by name).
+        // The tax / bank fields are validated and set by TaxInfoUtils in UserServiceImpl.createUser.
+        modelMapper.addMappings(new PropertyMap<UserRegisterDTORequest, User>() {
+            @Override
+            protected void configure() {
+                skip().setId(null);
+                skip().setUuid(null);
             }
         });
 

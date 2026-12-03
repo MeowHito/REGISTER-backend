@@ -158,6 +158,40 @@ public interface OrderRepository extends JpaRepository<Orders, Integer>, JpaSpec
 	List<Map<String, Object>> summarizeRevenue(@Param("startDate") OffsetDateTime startDate,
 			@Param("endDate") OffsetDateTime endDate);
 
+	/**
+	 * Paid money per event for the organizer tax export, from the amounts stored on each order
+	 * (net of discounts, and the service fee actually charged). Orders are dated by payment;
+	 * test-mode orders are left out. Orders from before fees were stored fall back to the
+	 * PaymentFee rate (3% bank transfer, 5% otherwise).
+	 */
+	@Query(value = """
+			SELECT
+			    e.id AS eventId,
+			    e.name AS eventName,
+			    e.organizerId AS organizerId,
+			    e.organizerName AS organizerNameText,
+			    (SELECT MAX(c.runNo) FROM contract c WHERE c.eventId = e.id) AS contractNo,
+			    COUNT(o.id) AS orderCount,
+			    SUM(COALESCE(o.unitPrice, 0)) AS registrationFee,
+			    SUM(COALESCE(o.couponDiscount, 0) + COALESCE(o.discountShirt, 0)) AS discount,
+			    SUM(COALESCE(o.addOnTotal, 0)) AS addOnTotal,
+			    SUM(COALESCE(o.shippingFee, 0)) AS shippingFee,
+			    SUM(COALESCE(o.totalPrice, 0)) AS netTotal,
+			    SUM(COALESCE(o.fee, COALESCE(o.totalPrice, 0) * CASE
+			        WHEN o.paymentMethod IS NULL OR o.paymentMethod = '' THEN 0
+			        WHEN o.paymentMethod IN ('QRCODE', 'MOBILEBANKING') THEN 0.03
+			        ELSE 0.05 END)) AS serviceFee
+			FROM orders o
+			JOIN event e ON o.eventId = e.id
+			WHERE o.paymentStatus = 'SUCCESS'
+			  AND (o.paymentMethod IS NULL OR o.paymentMethod <> 'test')
+			  AND COALESCE(o.paymentDateTime, o.createdTime) BETWEEN :startDate AND :endDate
+			GROUP BY e.id
+			ORDER BY e.organizerId, e.name
+			""", nativeQuery = true)
+	List<Map<String, Object>> summarizeOrganizerTax(@Param("startDate") OffsetDateTime startDate,
+			@Param("endDate") OffsetDateTime endDate);
+
 	@Query(value = """
 			SELECT
 			    od.uuid,
