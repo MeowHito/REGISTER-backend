@@ -132,6 +132,7 @@
                                 <span th:if="${app.teamClub != null and app.teamClub != ''}" th:text="' | ชมรม/ทีม: ' + ${app.teamClub}"></span>
                                 <span th:text="' | ' + ${app.ageGroupName}"></span>
                                 <span th:if="${app.shirtSizeName != null}" th:text="' | เสื้อ: ' + ${app.shirtSizeName}"></span>
+                                <span th:if="${app.extraShirts != null and app.extraShirts != ''}" th:text="' | ' + ${app.extraShirts}"></span>
                                 <span th:if="${app.deliveryMethod != null}" th:text="' | รับ: ' + ${app.deliveryMethod}"></span>
                             </div>
                         </td>

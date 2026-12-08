@@ -170,9 +170,10 @@
                                                 <br />
                                                 เสื้อ: <span th:text="${(a.shirtSizeName == null or a.shirtSizeName == 'No Shirt') ? 'ไม่รับเสื้อ' : ((a.shirtTypeName ?: '-') + ' / ' + a.shirtSizeName)}">Shirt</span>
                                                 <span th:if="${a['extraShirts'] != null and a['extraShirts'] != ''}">
-                                                    &middot; <span th:text="${a['extraShirts']}">Extra shirts</span>
+                                                    <br /><span th:text="${a['extraShirts']}">Extra shirts</span>
                                                 </span>
-                                                &middot; รับเสื้อและอุปกรณ์: <span th:text="${a.deliveryMethod} == 'post' ? 'ไปรษณีย์' : 'รับหน้างาน'">Delivery</span>
+                                                <br />
+                                                รับเสื้อและอุปกรณ์: <span th:text="${a.deliveryMethod} == 'post' ? 'ไปรษณีย์' : 'รับหน้างาน'">Delivery</span>
                                             </p>
                                         </td>
                                         <!-- Price Column -->
