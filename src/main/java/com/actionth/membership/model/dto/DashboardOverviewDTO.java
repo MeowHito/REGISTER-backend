@@ -36,6 +36,14 @@ public class DashboardOverviewDTO {
         private Long totalRegistrationFee;
         private Long totalShippingFee;
         private Long totalNetRevenue;
+        /** Paid add-on revenue; part of totalNetRevenue. */
+        private Long totalAddOnRevenue;
+        /** Coupon and no-shirt discounts on paid orders; already taken off totalNetRevenue. */
+        private Long totalDiscount;
+
+        /** Per distance, each pricing phase then the regular price, with paid / reserved / revenue. */
+        @Builder.Default
+        private List<Map<String, Object>> salesByPricing = new ArrayList<>();
 
         @Builder.Default
         private List<Map<String, Object>> paymentStatusByMethod = new ArrayList<>();

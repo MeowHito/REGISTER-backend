@@ -33,6 +33,8 @@ import com.actionth.membership.model.Event;
 import com.actionth.membership.model.EventAddOn;
 import com.actionth.membership.model.EventPermission;
 import com.actionth.membership.model.EventType;
+import com.actionth.membership.model.PaymentType;
+import com.actionth.membership.model.Pricing;
 import com.actionth.membership.model.User;
 import com.actionth.membership.model.dto.DashboardEventDTO;
 import com.actionth.membership.model.dto.DashboardOrganizerDTO;
@@ -224,10 +226,17 @@ public class DashboardServiceImpl implements DashboardService {
         Long totalRegistrationFee;
         Long totalShippingFee;
         Long totalNetRevenue;
+        long totalAddOnRevenue;
+        long totalDiscount;
         if (selectedType == null) {
             totalRegistrationFee = Optional.ofNullable(orderRepository.sumRegistrationUnitPrice(eventUuid)).orElse(0L);
             totalShippingFee = Optional.ofNullable(orderRepository.sumShippingFee(eventUuid)).orElse(0L);
             totalNetRevenue = Optional.ofNullable(orderRepository.sumTotalNetAmount(eventUuid)).orElse(0L);
+            Map<String, Object> extras = Optional
+                    .ofNullable(dashboardRepository.sumPaidAddOnsAndDiscountByEvent(eventUuid))
+                    .orElse(Map.of());
+            totalAddOnRevenue = toLong(extras.get("addOns"));
+            totalDiscount = toLong(extras.get("discount"));
         } else {
             // Orders can mix distances, so one distance's money comes from its runners' snapshot prices
             // (plus its share of add-ons), not from order totals.
@@ -239,6 +248,8 @@ public class DashboardServiceImpl implements DashboardService {
             totalRegistrationFee = toLong(money.get("registrationFee"));
             totalShippingFee = toLong(money.get("shippingFee"));
             totalNetRevenue = toLong(money.get("netAmount")) + Math.round(addOns);
+            totalAddOnRevenue = Math.round(addOns);
+            totalDiscount = toLong(money.get("discount"));
         }
 
         List<Map<String, Object>> paymentStatusByMethodRaw = Collections.emptyList();
@@ -328,6 +339,9 @@ public class DashboardServiceImpl implements DashboardService {
                 .totalRegistrationFee(totalRegistrationFee)
                 .totalShippingFee(totalShippingFee)
                 .totalNetRevenue(totalNetRevenue)
+                .totalAddOnRevenue(totalAddOnRevenue)
+                .totalDiscount(totalDiscount)
+                .salesByPricing(buildSalesByPricing(eventUuid, eventTypes))
                 .paymentStatusByMethod(paymentStatusByMethod)
                 .participantsPerDay(participantsPerDay)
                 .paidParticipantsPerDay(paidParticipantsPerDay)
@@ -972,6 +986,69 @@ public class DashboardServiceImpl implements DashboardService {
 
     private long toLong(Object value) {
         return value instanceof Number n ? Math.round(n.doubleValue()) : 0L;
+    }
+
+    /**
+     * Every distance's price list in sale order — each pricing phase (Early Bird…) by its end date,
+     * then the regular price — with how many runners bought at it: paid, still holding a slot
+     * unpaid (PENDING / REVIEW), and the paid snapshot revenue. Always event-wide, like eventTypes.
+     * A phase that was removed after selling keeps its own row (removed = true).
+     */
+    private List<Map<String, Object>> buildSalesByPricing(String eventUuid, List<EventType> eventTypes) {
+        Map<String, Map<String, Object>> sold = new HashMap<>();
+        try {
+            for (Map<String, Object> row : Optional.ofNullable(dashboardRepository.countSalesByPricing(eventUuid))
+                    .orElse(List.of())) {
+                if (row == null || row.get("eventTypeId") == null) continue;
+                sold.put(row.get("eventTypeId") + "|" + row.get("pricingId"), row);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to count sales by pricing. Fallback to zeros.", e);
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (EventType et : eventTypes) {
+            List<Pricing> phases = Optional.ofNullable(et.getPricing()).orElse(List.of()).stream()
+                    .filter(p -> p != null && !Boolean.FALSE.equals(p.getActive()))
+                    .sorted(Comparator.comparing(p -> Optional.ofNullable(p.getPaymentType())
+                            .map(PaymentType::getEndDate).orElse(OffsetDateTime.MAX)))
+                    .toList();
+            for (Pricing p : phases) {
+                result.add(salesRow(et, p.getUuid(),
+                        Optional.ofNullable(p.getPaymentType()).map(PaymentType::getName).orElse(null),
+                        p.getPrice(), p.getQuota(),
+                        Optional.ofNullable(p.getPaymentType()).map(PaymentType::getEndDate).orElse(null),
+                        false, sold.remove(et.getUuid() + "|" + p.getUuid())));
+            }
+            String prefix = et.getUuid() + "|";
+            List<String> removed = sold.keySet().stream()
+                    .filter(k -> k.startsWith(prefix) && !k.equals(prefix + "null"))
+                    .sorted()
+                    .toList();
+            for (String key : removed) {
+                result.add(salesRow(et, key.substring(prefix.length()), null, null, null, null, true, sold.remove(key)));
+            }
+            result.add(salesRow(et, null, null, et.getPrice(), null, null, false, sold.remove(prefix + "null")));
+        }
+        return result;
+    }
+
+    private Map<String, Object> salesRow(EventType et, String pricingId, String name, java.math.BigDecimal price,
+            Integer quota, OffsetDateTime endDate, boolean removed, Map<String, Object> counts) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("eventTypeId", et.getUuid());
+        row.put("eventTypeName", et.getName());
+        row.put("pricingId", pricingId);
+        row.put("name", name);
+        row.put("price", price);
+        row.put("quota", quota);
+        row.put("endDate", endDate);
+        row.put("removed", removed);
+        Map<String, Object> c = counts != null ? counts : Map.of();
+        row.put("paid", toLong(c.get("paid")));
+        row.put("reserved", toLong(c.get("reserved")));
+        row.put("revenue", toLong(c.get("revenue")));
+        return row;
     }
 
     private List<DashboardRegistrationDTO.AddOnSalesDto> buildAddOnSales(Event event, String userUuid,

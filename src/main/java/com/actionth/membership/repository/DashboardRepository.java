@@ -562,7 +562,8 @@ public interface DashboardRepository extends JpaRepository<OrderDetail, Integer>
   @Query(value = """
         SELECT COALESCE(SUM(od.price), 0)       AS registrationFee,
                COALESCE(SUM(od.shippingFee), 0) AS shippingFee,
-               COALESCE(SUM(od.netPrice), 0)    AS netAmount
+               COALESCE(SUM(od.netPrice), 0)    AS netAmount,
+               COALESCE(SUM(COALESCE(od.couponDiscount, 0) + COALESCE(od.discountShirt, 0)), 0) AS discount
         FROM orderDetail od
         JOIN orders o ON o.id = od.orderId
         JOIN event e  ON e.id = o.eventId
@@ -588,4 +589,37 @@ public interface DashboardRepository extends JpaRepository<OrderDetail, Integer>
                   WHERE d.eventTypeId IN (SELECT xt.id FROM eventType xt WHERE xt.uuid = :eventTypeUuid))
       """, nativeQuery = true)
   Double sumPaidAddOnRevenueByEventType(@Param("eventUuid") String eventUuid, @Param("eventTypeUuid") String eventTypeUuid);
+
+  /** Paid add-on revenue and discounts (coupon + no-shirt) across the whole event, from order totals. */
+  @Query(value = """
+        SELECT COALESCE(SUM(o.addOnTotal), 0) AS addOns,
+               COALESCE(SUM(COALESCE(o.couponDiscount, 0) + COALESCE(o.discountShirt, 0)), 0) AS discount
+        FROM orders o
+        JOIN event e ON e.id = o.eventId
+        WHERE e.uuid = :eventUuid
+          AND o.paymentStatus = 'SUCCESS'
+      """, nativeQuery = true)
+  Map<String, Object> sumPaidAddOnsAndDiscountByEvent(@Param("eventUuid") String eventUuid);
+
+  /**
+   * Runners per distance and pricing phase (pricingUuid NULL = the distance's regular price):
+   * paid ones, unpaid ones still holding a slot (PENDING / REVIEW), and the paid snapshot prices.
+   */
+  @Query(value = """
+        SELECT et.uuid AS eventTypeId,
+               p.uuid  AS pricingId,
+               SUM(CASE WHEN o.paymentStatus = 'SUCCESS' THEN 1 ELSE 0 END) AS paid,
+               SUM(CASE WHEN o.paymentStatus IN ('PENDING', 'REVIEW') THEN 1 ELSE 0 END) AS reserved,
+               COALESCE(SUM(CASE WHEN o.paymentStatus = 'SUCCESS' THEN od.price ELSE 0 END), 0) AS revenue
+        FROM orderDetail od
+        JOIN orders o     ON o.id = od.orderId
+        JOIN event e      ON e.id = o.eventId
+        JOIN eventType et ON et.id = od.eventTypeId
+        LEFT JOIN pricing p ON p.id = od.pricingId
+        WHERE e.uuid = :eventUuid
+          AND od.active = TRUE
+          AND o.paymentStatus IN ('SUCCESS', 'PENDING', 'REVIEW')
+        GROUP BY et.uuid, p.uuid
+      """, nativeQuery = true)
+  List<Map<String, Object>> countSalesByPricing(@Param("eventUuid") String eventUuid);
 }
