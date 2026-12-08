@@ -73,11 +73,15 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
 
     private static final Pattern P_BLOCK = Pattern
             .compile("<(?:section|details) class=\"dayblock[^\"]*\" id=\"d-([\\w-]+)\"");
-    private static final Pattern P_ARTICLE = Pattern.compile("<article class=\"pr-card([^\"]*)\">(.*?)</article>",
-            Pattern.DOTALL);
+    /** Group 1: the card's extra classes, 2: its other attributes (data-date since 2026-12), 3: body. */
+    private static final Pattern P_ARTICLE = Pattern.compile(
+            "<article class=\"pr-card([^\"]*)\"([^>]*)>(.*?)</article>", Pattern.DOTALL);
+    /** data-date="2027-01-16" or "2027-01-16/2027-01-17": the first date is the start. */
+    private static final Pattern P_DATA_DATE = Pattern.compile("data-date=\"(\\d{4}-\\d{2}-\\d{2})");
     private static final Pattern P_TITLE = Pattern
             .compile("class=\"pr-card__title\"><a href=\"([^\"]+)\"[^>]*>(.*?)</a>", Pattern.DOTALL);
     private static final Pattern P_CHIP = Pattern.compile("class=\"pr-chip-sm\">(.*?)</span>", Pattern.DOTALL);
+    private static final Pattern P_CHIP_PRICE = Pattern.compile("\\s*฿\\s*[\\d,.]+\\s*$");
     private static final Pattern P_META = Pattern.compile("class=\"pr-card__meta\">(.*?)</div>", Pattern.DOTALL);
     private static final Pattern P_META_DATE = Pattern.compile("^<span>(.*?)</span>", Pattern.DOTALL);
     private static final Pattern P_META_PROVINCE = Pattern.compile("<strong>(.*?)</strong>", Pattern.DOTALL);
@@ -197,13 +201,9 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
             if (horizonMonths != null) {
                 writeConfig(CFG_HORIZON, String.valueOf(horizon));
             }
-            if (clearFirst) {
-                long removed = clearImportedRows();
-                result.setCleared((int) Math.min(removed, Integer.MAX_VALUE));
-            }
             log.info("EventCalendar import started: source={} horizon={}m clearFirst={}", source, horizon,
                     clearFirst);
-            runImport(horizon, result);
+            runImport(horizon, clearFirst, result);
         } catch (Exception e) {
             log.error("EventCalendar import aborted", e);
             result.setError(abbreviate(e.getClass().getSimpleName() + ": " + e.getMessage(), 80));
@@ -215,7 +215,14 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
             running.set(false);
         }
         log.info("EventCalendar import finished: {}", result);
-        if (result.getCreated() > 0) {
+        if (result.getError() != null && result.getCreated() == 0 && result.getUpdated() == 0) {
+            // Nothing came in (typically the source refused us): say so, or a broken nightly job
+            // goes unnoticed while the calendar silently ages.
+            notificationService.notifyAdmins(NotificationType.EVENT_CALENDAR_IMPORTED,
+                    "ดึงปฏิทินงานวิ่งจาก " + source + " ไม่สำเร็จ",
+                    "อ่านหน้าปฏิทินของเว็บต้นทางไม่ได้ (" + result.getError() + ") ข้อมูลเดิมยังอยู่ครบ",
+                    "/eventCalendarList");
+        } else if (result.getCreated() > 0) {
             notificationService.notifyAdmins(NotificationType.EVENT_CALENDAR_IMPORTED,
                     "ดึงปฏิทินงานวิ่งจาก " + source,
                     "มีงานใหม่ " + result.getCreated() + " รายการขึ้นปฏิทินแล้ว",
@@ -243,7 +250,8 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
         return removed;
     }
 
-    private void runImport(int horizonMonths, EventCalendarImportResult result) throws InterruptedException {
+    private void runImport(int horizonMonths, boolean clearFirst, EventCalendarImportResult result)
+            throws InterruptedException {
         List<String> provinces = loadProvinceNames();
         YearMonth first = YearMonth.now(SOURCE_ZONE);
         YearMonth last = YearMonth.from(LocalDate.now(SOURCE_ZONE).plusMonths(horizonMonths));
@@ -256,7 +264,13 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
         boolean complete = true;
         for (YearMonth ym = first; !ym.isAfter(last) && !stopRequested.get(); ym = ym.plusMonths(1)) {
             try {
-                List<Card> month = parseMonth(fetch(monthUri(ym, null)));
+                String html = fetch(monthUri(ym, null));
+                List<Card> month = parseMonth(html);
+                // Cards on the page but none understood = the source changed its markup. Treat the
+                // month as unread so nothing is wiped on the strength of "no races".
+                if (month.isEmpty() && html.contains("pr-card__title")) {
+                    throw new IllegalStateException("หน้าเว็บต้นทางเปลี่ยนรูปแบบ อ่านรายการไม่ได้");
+                }
                 Thread.sleep(requestDelayMs);
                 Set<String> trail = new HashSet<>();
                 parseMonth(fetch(monthUri(ym, "trail-run"))).forEach(c -> trail.add(c.sourceId));
@@ -272,6 +286,10 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
             } catch (Exception e) {
                 complete = false;
                 result.setFailed(result.getFailed() + 1);
+                if (result.getError() == null) {
+                    // Short ("2026-12: HTTP 403 Forbidden"): it must fit the varchar(255) last-run summary.
+                    result.setError(abbreviate(ym + ": " + describe(e), 60));
+                }
                 log.warn("EventCalendar import: month {} failed: {}", ym, e.toString());
             }
         }
@@ -286,6 +304,17 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
                 .toList();
         result.setSkipped(cards.size() - inWindow.size());
         result.setTotal(inWindow.size());
+
+        // "Clear first" only once every month page was read: wiping before the read meant a source
+        // that refused us (or changed its layout) emptied the whole public calendar.
+        if (clearFirst) {
+            if (complete && !inWindow.isEmpty()) {
+                long removed = clearImportedRows();
+                result.setCleared((int) Math.min(removed, Integer.MAX_VALUE));
+            } else {
+                log.warn("EventCalendar import: incomplete read, previously imported rows kept");
+            }
+        }
 
         // 2. Upsert.
         OffsetDateTime seenAt = OffsetDateTime.now();
@@ -373,6 +402,15 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
         return b.encode().build().toUri();
     }
 
+    /** "HTTP 403 Forbidden" for a refused request, otherwise the exception's own short message. */
+    private static String describe(Exception e) {
+        if (e instanceof org.springframework.web.client.RestClientResponseException r) {
+            return "HTTP " + r.getRawStatusCode() + " " + r.getStatusText();
+        }
+        String msg = e.getMessage();
+        return e.getClass().getSimpleName() + (msg == null ? "" : ": " + msg);
+    }
+
     private String fetch(URI uri) {
         String html = http.getForObject(uri, String.class);
         // An empty month still renders the month template; without it the layout has changed and
@@ -408,7 +446,11 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
         m = P_ARTICLE.matcher(html);
         while (m.find()) {
             Map.Entry<Integer, String> block = blocks.floorEntry(m.start());
-            Card c = parseCard(m.group(1), m.group(2), block == null ? null : block.getValue());
+            Card c = parseCard(m.group(1), m.group(3), block == null ? null : block.getValue());
+            Matcher dd = P_DATA_DATE.matcher(m.group(2));
+            if (c != null && dd.find()) {
+                c.eventDate = LocalDate.parse(dd.group(1));
+            }
             if (c != null) {
                 cards.add(c);
             }
@@ -434,7 +476,8 @@ public class EventCalendarImportServiceImpl implements EventCalendarImportServic
 
         Matcher chip = P_CHIP.matcher(body);
         while (chip.find()) {
-            String d = text(chip.group(1));
+            // Since 2026-12 a chip may end in its price ("10 กม. ฿750"); keep just the distance.
+            String d = P_CHIP_PRICE.matcher(text(chip.group(1))).replaceFirst("").trim();
             if (!d.isEmpty()) {
                 c.distances.add(d);
             }

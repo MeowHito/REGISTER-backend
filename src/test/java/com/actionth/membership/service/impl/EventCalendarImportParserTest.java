@@ -124,4 +124,30 @@ class EventCalendarImportParserTest {
         assertEquals("https://patrunning.com/events/" + "วิ่ง".repeat(12) + "/", fitted);
         assertEquals("https://x.th/a", EventCalendarImportServiceImpl.fitUrl(null, "https://x.th/a"));
     }
+
+    /** Markup since 2026-12: cards carry data-ev/data-date attributes and chips may end in a price. */
+    private static final String PAGE_2026_12 = "<body class=\"pr-next pr-next--month\">"
+            + "<section class=\"dayblock\" id=\"d-2027-02-27\"><h2>27 ก.พ.</h2><div class=\"pr-cards\">"
+            + "<article class=\"pr-card pr-card--row is-free\" data-ev=\"42677\" data-date=\"2027-02-28/2027-03-01\">"
+            + "<div class=\"pr-card__body\"><h3 class=\"pr-card__title\"><a href=\"https://patrunning.com/events/xrace-2027/\">XRACE 2027</a></h3>"
+            + "<div class=\"pr-card__row\"><span class=\"pr-chip-sm\">10 กม. ฿750</span><span class=\"pr-chip-sm\">Samui ฿1,200</span>"
+            + "<span class=\"pr-chip-sm\">21.1K</span></div>"
+            + "<div class=\"pr-card__meta\"><span>28 ก.พ. – 1 มี.ค. 2027</span><span aria-hidden=\"true\">·</span><strong>ขอนแก่น</strong>"
+            + "<span class=\"pr-card__venue\">ค่ายศรีพัชรินทร</span></div>"
+            + "<div class=\"pr-card__cta\"><a class=\"pr-btn pr-btn--sm\" href=\"https://patrunning.com/events/xrace-2027/\">รายละเอียด</a></div>"
+            + "</div></article></div></section></body>";
+
+    @Test
+    void parsesCardsWithDataAttributesAndPricedChips() {
+        List<Card> cards = EventCalendarImportServiceImpl.parseMonth(PAGE_2026_12);
+        assertEquals(1, cards.size());
+        Card c = cards.get(0);
+        assertEquals("xrace-2027", c.sourceId);
+        assertEquals("XRACE 2027", c.title);
+        assertEquals(LocalDate.of(2027, 2, 28), c.eventDate);
+        assertEquals(List.of("10 กม.", "Samui", "21.1K"), c.distances);
+        assertEquals("ขอนแก่น", c.province);
+        assertTrue(c.free);
+        assertNull(c.registrationLink);
+    }
 }
