@@ -24,6 +24,8 @@ public interface UserRepository extends JpaRepository<User, Integer>, JpaSpecifi
 
     Optional<User> findFirstByIsApprover(Boolean isApprover);
 
+    List<User> findAllByIsApprover(Boolean isApprover);
+
     @Query("SELECT u FROM User u WHERE u.active = true AND u.role.role = :role")
     List<User> findAllActiveUsersByRole(@Param("role") String role);
 

@@ -43,4 +43,12 @@ public class UserViewDto {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Boolean active;
     private Boolean canApproveOrganizer;
+
+    /** Admin view only: this user signs contracts and finance documents. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean isApprover;
+
+    /** Admin view only: the document signer has a signature image on file. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean hasSignature;
 }

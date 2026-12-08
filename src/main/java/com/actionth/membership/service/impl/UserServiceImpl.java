@@ -50,6 +50,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import javax.persistence.criteria.CriteriaBuilder;
@@ -283,9 +284,26 @@ public class UserServiceImpl implements UserService {
             }
             User tranferUser = userRepository.findByUuid(userDto.getApproverId())
                     .orElseThrow(() -> new ResourceNotFoundException("Tranfer User not found"));
-            tranferUser.setIsApprover(true);
-            user.setIsApprover(false);
-            userRepository.save(tranferUser);
+            if (tranferUser.getRole() == null || !"admin".equalsIgnoreCase(tranferUser.getRole().getRoleType())) {
+                throw new ValidationException("ผู้ลงนามเอกสารต้องเป็นผู้ดูแลระบบ");
+            }
+            // Exactly one signer: clear everyone else, then set the target. An admin who is not
+            // the signer may hand it to themselves (e.g. when nobody holds it); before, that
+            // cleared the flag on the same row right after setting it.
+            boolean self = Objects.equals(tranferUser.getId(), user.getId());
+            for (User current : userRepository.findAllByIsApprover(true)) {
+                if (!Objects.equals(current.getId(), tranferUser.getId()) && !Objects.equals(current.getId(), user.getId())) {
+                    current.setIsApprover(false);
+                    userRepository.save(current);
+                }
+            }
+            if (self) {
+                user.setIsApprover(true);
+            } else {
+                user.setIsApprover(false);
+                tranferUser.setIsApprover(true);
+                userRepository.save(tranferUser);
+            }
         }
 
         User saved = userRepository.save(user);
@@ -488,6 +506,8 @@ public class UserServiceImpl implements UserService {
         userMapper.setRole(null);
         userMapper.setRoleType(null);
         userMapper.setActive(null);
+        userMapper.setIsApprover(null);
+        userMapper.setHasSignature(null);
         User currentUser = getCurrentUserSession();
 
         if (currentUser != null && "admin".equalsIgnoreCase(currentUser.getRole().getRoleType())) {
@@ -495,6 +515,8 @@ public class UserServiceImpl implements UserService {
                 userMapper.setRoleType(user.getRole().getRoleType());
                 userMapper.setActive(user.getActive());
                 userMapper.setCanApproveOrganizer(Boolean.TRUE.equals(user.getCanApproveOrganizer()));
+                userMapper.setIsApprover(Boolean.TRUE.equals(user.getIsApprover()));
+                userMapper.setHasSignature(user.getSignatureUrl() != null && !user.getSignatureUrl().isBlank());
                 String prefixPath = user.getPrefixPath();
                 String thumbPictureUrl = user.getPictureUrl();
                 if (prefixPath != null && !prefixPath.isEmpty()) {
