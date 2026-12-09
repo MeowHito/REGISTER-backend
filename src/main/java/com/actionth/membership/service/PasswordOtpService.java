@@ -85,22 +85,26 @@ public class PasswordOtpService {
     }
 
     /**
-     * Login hook: an active account with no password yet (moved over from the old system, or made
-     * by social login) gets a code instead of a "wrong password".
+     * True for an active account that has no password yet (moved over from the old system, or
+     * made by social login). The login page asks this as soon as an email is typed.
      */
-    public boolean sendIfPasswordMissing(String rawEmail) {
+    public boolean needsFirstPassword(String rawEmail) {
         String email = normalize(rawEmail);
         if (email == null) {
             return false;
         }
+        return userRepository.findByEmail(email)
+                .filter(u -> Boolean.TRUE.equals(u.getActive()))
+                .map(u -> u.getPassword() == null || u.getPassword().isEmpty())
+                .orElse(false);
+    }
+
+    /** Mails a first-password code when the account has no password yet. */
+    public boolean sendIfPasswordMissing(String rawEmail) {
         try {
-            boolean passwordless = userRepository.findByEmail(email)
-                    .filter(u -> Boolean.TRUE.equals(u.getActive()))
-                    .map(u -> u.getPassword() == null || u.getPassword().isEmpty())
-                    .orElse(false);
-            return passwordless && send(email, true);
+            return needsFirstPassword(rawEmail) && send(rawEmail, true);
         } catch (Exception e) {
-            log.error("Password OTP on login failed", e);
+            log.error("Password OTP for a passwordless account failed", e);
             return false;
         }
     }

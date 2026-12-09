@@ -243,6 +243,28 @@ public class PublicAPIController {
         return new Response<>(true, "Password reset code has been sent.", true);
     }
 
+    /**
+     * Login page, as soon as an email is typed: does this account still need its first password?
+     * Says nothing else about the email (an unknown one answers false, like an account with a password).
+     */
+    @PostMapping("/loginEmailStatus")
+    public Response<Map<String, Object>> loginEmailStatus(@RequestBody UserForgotDTORequest request) {
+        boolean needsPassword = false;
+        try {
+            needsPassword = passwordOtpService.needsFirstPassword(request.getEmail());
+        } catch (Exception e) {
+            log.error("Login email status failed", e);
+        }
+        return new Response<>(Map.of("needsPassword", needsPassword), "OK", true);
+    }
+
+    /** "Set a password" button on the login page: mails the first-password code. */
+    @PostMapping("/sendPasswordSetupCode")
+    public Response<Boolean> sendPasswordSetupCode(@RequestBody UserForgotDTORequest request) {
+        passwordOtpService.sendIfPasswordMissing(request.getEmail());
+        return new Response<>(true, "Code sent.", true);
+    }
+
     @PostMapping("/verifyPasswordOtp")
     public Response<Boolean> verifyPasswordOtp(@RequestBody PasswordOtpRequest request) {
         try {
