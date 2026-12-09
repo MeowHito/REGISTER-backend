@@ -30,7 +30,7 @@ import com.actionth.membership.auth.ApplicationUserService;
 import com.actionth.membership.auth.FilterChainExceptionHandler;
 import com.actionth.membership.jwt.JWTTokenVerifier;
 import com.actionth.membership.jwt.JWTUsernameAndPasswordAuthenticationFilter;
-import com.actionth.membership.service.PasswordSetupService;
+import com.actionth.membership.service.PasswordOtpService;
 
 @Configuration
 @EnableWebSecurity
@@ -97,9 +97,9 @@ public class SecurityConfiguration {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationManager authenticationManager,
-			PasswordSetupService passwordSetupService) throws Exception {
+			PasswordOtpService passwordOtpService) throws Exception {
 		JWTUsernameAndPasswordAuthenticationFilter authFilter = new JWTUsernameAndPasswordAuthenticationFilter(
-				authenticationManager, jwtSecretKey, appEnv, passwordSetupService);
+				authenticationManager, jwtSecretKey, appEnv, passwordOtpService);
 		authFilter.setFilterProcessesUrl("/login");
 
 		JWTTokenVerifier tokenVerifier = new JWTTokenVerifier(jwtSecretKey);

@@ -25,7 +25,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import com.actionth.membership.constant.Constants;
 import com.actionth.membership.exception.BusinessException;
 import com.actionth.membership.response.Response;
-import com.actionth.membership.service.PasswordSetupService;
+import com.actionth.membership.service.PasswordOtpService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
@@ -41,16 +41,16 @@ public class JWTUsernameAndPasswordAuthenticationFilter extends UsernamePassword
 
     private final AuthenticationManager authenticationManager;
 
-    private final PasswordSetupService passwordSetupService;
+    private final PasswordOtpService passwordOtpService;
 
     private static final String ATTR_USERNAME = "loginUsername";
 
     private final ObjectMapper mapper = new ObjectMapper();
 
     public JWTUsernameAndPasswordAuthenticationFilter(AuthenticationManager authenticationManager, String key, String appEnv,
-            PasswordSetupService passwordSetupService) {
+            PasswordOtpService passwordOtpService) {
         this.authenticationManager = authenticationManager;
-        this.passwordSetupService = passwordSetupService;
+        this.passwordOtpService = passwordOtpService;
         this.key = key;
         this.appEnv = appEnv;
         this.mapper.registerModule(new JavaTimeModule());
@@ -119,11 +119,11 @@ public class JWTUsernameAndPasswordAuthenticationFilter extends UsernamePassword
     protected void unsuccessfulAuthentication(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException failed) throws IOException, ServletException {
         Response<Object> res = Response.builder().success(false).message(Constants.USER_NOT_FOUND).build();
-        // An account moved over from the old system has no password yet: mail it a set-password link
-        // and tell the page, instead of a "wrong password" that the runner can never get right.
+        // An account moved over from the old system has no password yet: mail it a 4-digit code and
+        // tell the page to ask for it, instead of a "wrong password" the runner can never get right.
         Object username = request.getAttribute(ATTR_USERNAME);
-        if (username instanceof String email && passwordSetupService != null
-                && passwordSetupService.sendIfPasswordMissing(email)) {
+        if (username instanceof String email && passwordOtpService != null
+                && passwordOtpService.sendIfPasswordMissing(email)) {
             res = Response.builder()
                     .success(false)
                     .message(Constants.PASSWORD_SETUP_SENT)

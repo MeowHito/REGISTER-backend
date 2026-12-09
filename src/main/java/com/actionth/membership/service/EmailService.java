@@ -59,29 +59,17 @@ public class EmailService {
     }
 
     public void sendResetPasswordMail(String to, String username, String uuid) {
-        sendPasswordLinkMail(to, username, uuid, false);
-    }
-
-    /** First password for an account moved over from the old system (it has none yet). */
-    public void sendPasswordSetupMail(String to, String username, String uuid) {
-        sendPasswordLinkMail(to, username, uuid, true);
-    }
-
-    private void sendPasswordLinkMail(String to, String username, String uuid, boolean setup) {
         try {
             Map<String, Object> variables = Map.of(
                 "username", username,
                 "email", to,
-                "resetUrl", hostName + "/changepassword/" + uuid,
-                "setup", setup
+                "resetUrl", hostName + "/changepassword/" + uuid
             );
             String emailContent = emailSenderService.processTemplate("reset-password", variables);
 
             SimpleEmailRequest request = new SimpleEmailRequest();
             request.setTo(to);
-            request.setSubject(setup
-                    ? "ตั้งรหัสผ่านเพื่อเข้าสู่ระบบใหม่ / Set your password"
-                    : "Reset your password");
+            request.setSubject("Reset your password");
             request.setBody(emailContent);
 
             var log = emailLogService.createLog(request);
@@ -90,6 +78,35 @@ public class EmailService {
             emailQueueService.sendOrQueue(request);
         } catch (Exception e) {
             log.error("Error occurred while sending reset password email:", e);
+        }
+    }
+
+    /**
+     * 4-digit code for "forgot password", or for the first password of an account moved over from
+     * the old system (firstPassword). The code leads the subject so it shows in the notification.
+     */
+    public void sendPasswordOtpMail(String to, String username, String code, boolean firstPassword) {
+        try {
+            Map<String, Object> variables = Map.of(
+                "username", username,
+                "email", to,
+                "code", code,
+                "firstPassword", firstPassword,
+                "minutes", PasswordOtpService.CODE_TTL_MINUTES
+            );
+            String emailContent = emailSenderService.processTemplate("password-otp", variables);
+
+            SimpleEmailRequest request = new SimpleEmailRequest();
+            request.setTo(to);
+            request.setSubject(code + " คือรหัสยืนยันของคุณ / Your Action in Thai code");
+            request.setBody(emailContent);
+
+            var log = emailLogService.createLog(request);
+            request.setEmailLogId(log.getId().toString());
+
+            emailQueueService.sendOrQueue(request);
+        } catch (Exception e) {
+            log.error("Error occurred while sending password OTP email:", e);
         }
     }
 

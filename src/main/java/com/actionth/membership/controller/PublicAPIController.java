@@ -5,7 +5,6 @@ import com.actionth.membership.exception.ResourceNotFoundException;
 import com.actionth.membership.exception.BusinessException;
 import com.actionth.membership.model.Contact;
 import com.actionth.membership.model.PagingData;
-import com.actionth.membership.model.User;
 import com.actionth.membership.model.UserToken;
 import com.actionth.membership.model.PagingData.Search;
 import com.actionth.membership.model.dto.EventDto;
@@ -17,6 +16,7 @@ import com.actionth.membership.model.request.ContactDTO;
 import com.actionth.membership.model.request.EventCalendarDTO;
 import com.actionth.membership.model.request.GeneralRequest;
 import com.actionth.membership.model.request.SocialAuthDTORequest;
+import com.actionth.membership.model.request.PasswordOtpRequest;
 import com.actionth.membership.model.request.UserForgotDTORequest;
 import com.actionth.membership.model.request.UserRegisterDTORequest;
 import com.actionth.membership.model.request.UserTokenDTORequest;
@@ -27,6 +27,7 @@ import com.actionth.membership.service.EmailService;
 import com.actionth.membership.service.EventCalendarService;
 import com.actionth.membership.service.EventService;
 import com.actionth.membership.service.UserTokenService;
+import com.actionth.membership.service.PasswordOtpService;
 import com.actionth.membership.service.LineAuthService;
 import com.actionth.membership.service.PricingService;
 import com.actionth.membership.service.UserService;
@@ -57,6 +58,9 @@ import java.util.Map;
 import java.util.Optional;
 import javax.servlet.http.HttpServletResponse;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @RestController
 @RequestMapping("/public-api")
 public class PublicAPIController {
@@ -66,6 +70,9 @@ public class PublicAPIController {
 
     @Autowired
     private UserTokenService userTokenService;
+
+    @Autowired
+    private PasswordOtpService passwordOtpService;
 
     @Autowired
     private EmailService emailService;
@@ -225,37 +232,37 @@ public class PublicAPIController {
         }
     }
 
+    /** Forgot password: mails a 4-digit code. Always "sent", so it cannot tell which emails exist. */
     @PostMapping("/checkUserEmail")
     public Response<Boolean> checkEmailExists(@RequestBody UserForgotDTORequest userDTO) {
         try {
-            User user = userService.findByEmail(userDTO.getEmail());
-            
-            if (user != null) {
-                UserToken userToken = new UserToken();
-                userToken.setUser(user);
-                UserToken tokenData = userTokenService.createUserToken(userToken);
-
-                if (tokenData != null) {
-                    String tokenUuid = tokenData.getUuid();
-
-                    String firstName = user.getFirstName();
-                    String lastName = user.getLastName();
-                    String username = "";
-                    if (firstName != null) {
-                        username = firstName;
-                        if (lastName != null && !lastName.isEmpty()) {
-                            username += " " + lastName;
-                        }
-                    }
-
-                    emailService.sendResetPasswordMail(userDTO.getEmail(), username, tokenUuid);
-                }
-            }
-        } catch (ResourceNotFoundException e) {
-            // User not found - intentionally suppress to prevent user enumeration
+            passwordOtpService.send(userDTO.getEmail(), false);
+        } catch (Exception e) {
+            log.error("Password OTP send failed", e);
         }
+        return new Response<>(true, "Password reset code has been sent.", true);
+    }
 
-        return new Response<>(true, "Password reset link has been sent.", true);
+    @PostMapping("/verifyPasswordOtp")
+    public Response<Boolean> verifyPasswordOtp(@RequestBody PasswordOtpRequest request) {
+        try {
+            passwordOtpService.verify(request.getEmail(), request.getOtp());
+            return new Response<>(true, "OK", true);
+        } catch (ValidationException e) {
+            return new Response<>(false, e.getMessage(), false);
+        }
+    }
+
+    /** Sets the new password with a valid code and logs the user straight in. */
+    @PostMapping("/resetPasswordWithOtp")
+    public Response<Object> resetPasswordWithOtp(@RequestBody PasswordOtpRequest request,
+            HttpServletResponse servletResponse) {
+        try {
+            String email = passwordOtpService.resetPassword(request.getEmail(), request.getOtp(), request.getNpw());
+            return processUserLogin(email, servletResponse);
+        } catch (ValidationException e) {
+            return new Response<>(null, e.getMessage(), false);
+        }
     }
 
     @PostMapping("/login")
