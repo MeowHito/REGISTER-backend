@@ -87,10 +87,16 @@ public class PaymentWebhookController {
      */
     @PostMapping("/mpay")
     public ResponseEntity<Map<String, Object>> receiveMPayCallback(
-            @RequestBody String rawBody,
+            @RequestBody(required = false) String rawBody,
             @RequestHeader(value = "X-sdpg-nonce", required = false) String nonce,
             @RequestHeader(value = "X-sdpg-signature", required = false) String signature,
             @RequestHeader(value = "X-sdpg-merchant-id", required = false) String merchantId) {
+        // mPAY's "Test webhook" button probes the URL with an empty request; answer 200
+        // instead of letting the missing body fall through to the global 500 handler.
+        if (rawBody == null || rawBody.isBlank()) {
+            log.info("[mPAY webhook] Empty probe request (merchantId={})", merchantId);
+            return ResponseEntity.ok(Map.of("status", "OK"));
+        }
         if (!mPayPaymentService.verifySignature(rawBody, nonce, signature)) {
             log.warn("[mPAY webhook] Rejected: bad or missing signature (merchantId={})", merchantId);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -105,6 +111,12 @@ public class PaymentWebhookController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("status", "FAIL", "message", "internal error"));
         }
+    }
+
+    /** Reachability check: a browser or URL tester opening the webhook URL gets 200, not 500. */
+    @GetMapping("/mpay")
+    public ResponseEntity<Map<String, Object>> pingMPayCallback() {
+        return ResponseEntity.ok(Map.of("status", "OK"));
     }
 
     /**
