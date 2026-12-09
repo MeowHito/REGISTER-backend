@@ -100,11 +100,15 @@ public class UserServiceImpl implements UserService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        if (paging == null || paging.getPage() < 1) {
+        boolean admin = isCurrentUserAdmin();
+        // Only a request without paging gets every row (the pending-organizer list). Page 0 is the
+        // first page: since the old-system import there are ~12k users, and treating page 0 as
+        // "everything" made the user list map them all on every visit.
+        if (paging == null || paging.getSize() < 1) {
             List<UserViewDto> dtos = userRepository.findAll(
                     searchSpec,
                     Sort.by(Sort.Direction.DESC, "id")).stream()
-                    .map(this::mapViewUserToDto)
+                    .map(u -> mapViewUserToDto(u, admin))
                     .toList();
             return new PageImpl<>(dtos);
         } else {
@@ -116,7 +120,7 @@ public class UserServiceImpl implements UserService {
                             : Sort.by(Sort.Direction.DESC, "id"));
 
             return userRepository.findAll(searchSpec, pageable)
-                    .map(this::mapViewUserToDto);
+                    .map(u -> mapViewUserToDto(u, admin));
         }
     }
 
@@ -356,13 +360,15 @@ public class UserServiceImpl implements UserService {
     @Override
     public List<UserViewDto> getUserActiveByRole(String role) {
         List<User> users = userRepository.findAllActiveUsersByRole(role);
-        return users.stream().map(this::mapViewUserToDto).toList();
+        boolean admin = isCurrentUserAdmin();
+        return users.stream().map(u -> mapViewUserToDto(u, admin)).toList();
     }
 
     @Override
     public List<UserViewDto> getUserActiveByRoleType(String roleType) {
         List<User> users = userRepository.findAllActiveUsersByRoleType(roleType);
-        return users.stream().map(this::mapViewUserToDto).toList();
+        boolean admin = isCurrentUserAdmin();
+        return users.stream().map(u -> mapViewUserToDto(u, admin)).toList();
     }
 
     @Override
@@ -500,7 +506,16 @@ public class UserServiceImpl implements UserService {
         return userMapper;
     }
 
+    private boolean isCurrentUserAdmin() {
+        User currentUser = getCurrentUserSession();
+        return currentUser != null && "admin".equalsIgnoreCase(currentUser.getRole().getRoleType());
+    }
+
     private UserViewDto mapViewUserToDto(User user) {
+        return mapViewUserToDto(user, isCurrentUserAdmin());
+    }
+
+    private UserViewDto mapViewUserToDto(User user, boolean admin) {
         UserViewDto userMapper = modelMapper.map(user, UserViewDto.class);
         userMapper.setId(user.getUuid());
         userMapper.setRole(null);
@@ -508,9 +523,8 @@ public class UserServiceImpl implements UserService {
         userMapper.setActive(null);
         userMapper.setIsApprover(null);
         userMapper.setHasSignature(null);
-        User currentUser = getCurrentUserSession();
 
-        if (currentUser != null && "admin".equalsIgnoreCase(currentUser.getRole().getRoleType())) {
+        if (admin) {
                 userMapper.setRole(user.getRole().getRole());
                 userMapper.setRoleType(user.getRole().getRoleType());
                 userMapper.setActive(user.getActive());
