@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Map;
 import java.util.Optional;
 
 import javax.servlet.FilterChain;
@@ -24,6 +25,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import com.actionth.membership.constant.Constants;
 import com.actionth.membership.exception.BusinessException;
 import com.actionth.membership.response.Response;
+import com.actionth.membership.service.PasswordSetupService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
@@ -39,10 +41,16 @@ public class JWTUsernameAndPasswordAuthenticationFilter extends UsernamePassword
 
     private final AuthenticationManager authenticationManager;
 
+    private final PasswordSetupService passwordSetupService;
+
+    private static final String ATTR_USERNAME = "loginUsername";
+
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public JWTUsernameAndPasswordAuthenticationFilter(AuthenticationManager authenticationManager, String key, String appEnv) {
+    public JWTUsernameAndPasswordAuthenticationFilter(AuthenticationManager authenticationManager, String key, String appEnv,
+            PasswordSetupService passwordSetupService) {
         this.authenticationManager = authenticationManager;
+        this.passwordSetupService = passwordSetupService;
         this.key = key;
         this.appEnv = appEnv;
         this.mapper.registerModule(new JavaTimeModule());
@@ -55,6 +63,7 @@ public class JWTUsernameAndPasswordAuthenticationFilter extends UsernamePassword
         try {
             UsernameAndPasswordAuthenticationRequest authenticationRequest = new ObjectMapper()
                     .readValue(request.getInputStream(), UsernameAndPasswordAuthenticationRequest.class);
+            request.setAttribute(ATTR_USERNAME, authenticationRequest.getUsername());
             Authentication authentication = new UsernamePasswordAuthenticationToken(
                     authenticationRequest.getUsername(),
                     authenticationRequest.getPassword());
@@ -110,6 +119,17 @@ public class JWTUsernameAndPasswordAuthenticationFilter extends UsernamePassword
     protected void unsuccessfulAuthentication(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException failed) throws IOException, ServletException {
         Response<Object> res = Response.builder().success(false).message(Constants.USER_NOT_FOUND).build();
+        // An account moved over from the old system has no password yet: mail it a set-password link
+        // and tell the page, instead of a "wrong password" that the runner can never get right.
+        Object username = request.getAttribute(ATTR_USERNAME);
+        if (username instanceof String email && passwordSetupService != null
+                && passwordSetupService.sendIfPasswordMissing(email)) {
+            res = Response.builder()
+                    .success(false)
+                    .message(Constants.PASSWORD_SETUP_SENT)
+                    .data(Map.of("code", "PASSWORD_SETUP_SENT", "email", email.trim()))
+                    .build();
+        }
         response.setCharacterEncoding("UTF-8");
         response.addHeader("content-type", "application/json; charset=UTF-8");
         PrintWriter out = response.getWriter();

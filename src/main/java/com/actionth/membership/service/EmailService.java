@@ -59,17 +59,29 @@ public class EmailService {
     }
 
     public void sendResetPasswordMail(String to, String username, String uuid) {
+        sendPasswordLinkMail(to, username, uuid, false);
+    }
+
+    /** First password for an account moved over from the old system (it has none yet). */
+    public void sendPasswordSetupMail(String to, String username, String uuid) {
+        sendPasswordLinkMail(to, username, uuid, true);
+    }
+
+    private void sendPasswordLinkMail(String to, String username, String uuid, boolean setup) {
         try {
             Map<String, Object> variables = Map.of(
                 "username", username,
                 "email", to,
-                "resetUrl", hostName + "/changepassword/" + uuid
+                "resetUrl", hostName + "/changepassword/" + uuid,
+                "setup", setup
             );
             String emailContent = emailSenderService.processTemplate("reset-password", variables);
 
             SimpleEmailRequest request = new SimpleEmailRequest();
             request.setTo(to);
-            request.setSubject("Reset your password");
+            request.setSubject(setup
+                    ? "ตั้งรหัสผ่านเพื่อเข้าสู่ระบบใหม่ / Set your password"
+                    : "Reset your password");
             request.setBody(emailContent);
 
             var log = emailLogService.createLog(request);
