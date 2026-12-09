@@ -1,6 +1,5 @@
 package com.actionth.membership.repository;
 
-import java.time.OffsetDateTime;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,8 +15,6 @@ public interface UserTokenRepository extends JpaRepository<UserToken, Integer> {
     UserToken findByUserId(Integer userId);
 
     Optional<UserToken> findByUuid(String uuid);
-
-    boolean existsByUserIdAndActiveTrueAndCreatedTimeAfter(Integer userId, OffsetDateTime after);
 
     @Query(value = """
             SELECT COUNT(*)
