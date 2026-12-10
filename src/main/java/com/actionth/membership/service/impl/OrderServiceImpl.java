@@ -41,7 +41,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.actionth.membership.repository.CouponRepository;
 import com.actionth.membership.repository.EventRepository;
@@ -101,25 +104,43 @@ public class OrderServiceImpl implements OrderService {
     private final DistributedLockService distributedLockService;
     private final OrderRequestLogRepository orderRequestLogRepository;
     private final ObjectMapper objectMapper;
+    private final PlatformTransactionManager transactionManager;
+
+    /** How long a buyer queues for a sold-out-sensitive lock before giving up. */
+    @Value("${order.lock-wait-seconds:20}")
+    private long lockWaitSeconds;
 
     /**
      * Creates a new order with quota validation using Redis distributed lock.
      * This prevents race conditions when 100+ requests/sec come in simultaneously.
      * Lock keys are based on pricing UUIDs and event type IDs being ordered.
+     *
+     * Deliberately not @Transactional: the transaction runs inside the lock, so it
+     * commits before the lock is released. With the transaction outside, the next
+     * buyer could count quota before the previous order was committed and oversell,
+     * and every buyer queued on the lock held a pooled DB connection while waiting.
      */
-    @Transactional
     @Override
     public OrderDto createOrder(OrderRequest orderRequest) {
-        // Build lock keys from order details
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+
+        // Fail fast without queueing when it is already sold out. Read-only and
+        // outside the lock, so it can only reject on committed sales; the
+        // authoritative check runs again inside the lock.
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        readOnly.executeWithoutResult(status -> {
+            validateQuotaAvailability(orderRequest);
+            validateAddOnAvailability(orderRequest);
+        });
+
         List<String> lockKeys = buildLockKeys(orderRequest);
-        
-        // Execute with distributed lock to prevent race conditions
         return distributedLockService.executeWithMultiLock(
             lockKeys,
-            5, // wait up to 5 seconds for lock
+            lockWaitSeconds,
             30, // hold lock for max 30 seconds
             TimeUnit.SECONDS,
-            () -> createOrderInternal(orderRequest)
+            () -> tx.execute(status -> createOrderInternal(orderRequest))
         );
     }
 

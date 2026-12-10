@@ -4,6 +4,12 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    # Spring's default pool is 10; a registration rush needs more headroom so page
+    # loads are not starved while orders are being written. MySQL allows 151.
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:30}
+      minimum-idle: ${DB_POOL_MIN_IDLE:10}
+      connection-timeout: ${DB_POOL_TIMEOUT_MS:30000}
 
   mail:
     host: ${SMTP_HOST:smtp.gmail.com}
@@ -145,6 +151,11 @@ server:
     relaxed-query-chars:
       - '['
       - ']'
+
+order:
+  # How long a buyer may queue for a distance's quota lock during a rush before
+  # being told to try again (OrderServiceImpl.createOrder).
+  lock-wait-seconds: ${ORDER_LOCK_WAIT_SECONDS:20}
 
 scb:
   app-key: ${SCB_APP_KEY}
