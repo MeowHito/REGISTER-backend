@@ -21,5 +21,7 @@ public class SelectionAnswerDto {
         private String valueEn;
         private String inputType;
         private String freeTextValue;
+        /** FIXED_IMAGE option only: public URL of the picture the runner attached to this choice. */
+        private String attachmentUrl;
     }
 }

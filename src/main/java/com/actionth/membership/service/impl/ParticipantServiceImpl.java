@@ -44,7 +44,7 @@ import com.actionth.membership.model.dto.ParticipantDownloadDTO;
 import com.actionth.membership.model.dto.ParticipantEditLogDto;
 import com.actionth.membership.model.dto.ParticipantViewDto;
 import com.actionth.membership.model.dto.SelectionAnswerDto;
-import com.actionth.membership.model.dto.SelectionAnswerDto.SelectionValueDto;
+import com.actionth.membership.utils.AnswerUtils;
 import com.actionth.membership.model.dto.ShirtSizeDto;
 import com.actionth.membership.model.request.ParticipantDTORequest;
 import com.actionth.membership.model.request.ParticipantUploadDTORequest;
@@ -729,39 +729,7 @@ public class ParticipantServiceImpl implements ParticipantService {
     }
 
     private String extractAnswerValue(Object rawValue) {
-        if (rawValue instanceof List<?> list) {
-            return list.stream()
-                    .map(this::extractSingleValue)
-                    .filter(v -> !v.isEmpty())
-                    .collect(Collectors.joining(", "));
-        }
-        return extractSingleValue(rawValue);
-    }
-
-    private String extractSingleValue(Object rawValue) {
-        String value = "";
-        String freeText = null;
-        boolean isFreeText = false;
-
-        if (rawValue instanceof SelectionValueDto dto) {
-            value = dto.getValue() != null ? dto.getValue() : "";
-            isFreeText = "FREE_TEXT".equals(dto.getInputType());
-            freeText = dto.getFreeTextValue();
-        } else if (rawValue instanceof Map<?, ?> map) {
-            Object valueObj = map.get("value");
-            value = valueObj != null ? valueObj.toString() : "";
-            isFreeText = "FREE_TEXT".equals(map.get("inputType"));
-            Object freeTextObj = map.get("freeTextValue");
-            freeText = freeTextObj != null ? freeTextObj.toString() : null;
-        } else if (rawValue != null) {
-            return rawValue.toString();
-        }
-
-        if (isFreeText && freeText != null && !freeText.isEmpty()) {
-            return value.isEmpty() ? freeText : value + "; " + freeText;
-        }
-
-        return value;
+        return AnswerUtils.text(rawValue);
     }
 
     @Override

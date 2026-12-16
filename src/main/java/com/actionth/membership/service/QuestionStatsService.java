@@ -162,6 +162,10 @@ public class QuestionStatsService {
                         if ("FREE_TEXT".equals(c.get("inputType")) && free != null) {
                             addCapped(q.getTexts(), free, MAX_TEXTS);
                         }
+                        String attachment = str(c.get("attachmentUrl"));
+                        if (attachment != null) {
+                            addCapped(q.getImages(), attachment, MAX_IMAGES);
+                        }
                     }
                 }
                 case RATING -> {
@@ -217,6 +221,7 @@ public class QuestionStatsService {
             m.put("valueEn", v.getValueEn());
             m.put("inputType", v.getInputType());
             m.put("freeTextValue", v.getFreeTextValue());
+            m.put("attachmentUrl", v.getAttachmentUrl());
             return m;
         }
         Map<String, Object> m = new HashMap<>();

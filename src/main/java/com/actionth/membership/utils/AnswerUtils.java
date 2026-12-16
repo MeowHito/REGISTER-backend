@@ -38,6 +38,7 @@ public final class AnswerUtils {
     private static String single(Object rawValue) {
         String value = "";
         String freeText = null;
+        String attachment = null;
         boolean isFreeText = false;
 
         if (rawValue == null) {
@@ -47,18 +48,24 @@ public final class AnswerUtils {
             value = dto.getValue() != null ? dto.getValue() : "";
             isFreeText = "FREE_TEXT".equals(dto.getInputType());
             freeText = dto.getFreeTextValue();
+            attachment = dto.getAttachmentUrl();
         } else if (rawValue instanceof Map<?, ?> map) {
             Object valueObj = map.get("value");
             value = valueObj != null ? valueObj.toString() : "";
             isFreeText = "FREE_TEXT".equals(map.get("inputType"));
             Object freeTextObj = map.get("freeTextValue");
             freeText = freeTextObj != null ? freeTextObj.toString() : null;
+            Object attachmentObj = map.get("attachmentUrl");
+            attachment = attachmentObj != null ? attachmentObj.toString() : null;
         } else {
             return rawValue.toString();
         }
 
         if (isFreeText && freeText != null && !freeText.isEmpty()) {
-            return value.isEmpty() ? freeText : value + "; " + freeText;
+            value = value.isEmpty() ? freeText : value + "; " + freeText;
+        }
+        if (attachment != null && !attachment.isBlank()) {
+            value = value.isEmpty() ? attachment : value + " (รูป: " + attachment + ")";
         }
         return value;
     }
