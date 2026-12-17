@@ -1,5 +1,7 @@
 package com.actionth.membership.model.dto;
 
+import java.util.List;
+
 import lombok.Data;
 
 @Data
@@ -21,7 +23,9 @@ public class SelectionAnswerDto {
         private String valueEn;
         private String inputType;
         private String freeTextValue;
-        /** FIXED_IMAGE option only: public URL of the picture the runner attached to this choice. */
-        private String attachmentUrl;
+        /** Answer to the option's FILE follow-up: public URLs of what the runner attached. */
+        private List<String> attachmentUrls;
+        /** Answer to the option's TEXT or CHOICE follow-up. */
+        private String followUpValue;
     }
 }

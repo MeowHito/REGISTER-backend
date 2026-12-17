@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -162,9 +163,14 @@ public class QuestionStatsService {
                         if ("FREE_TEXT".equals(c.get("inputType")) && free != null) {
                             addCapped(q.getTexts(), free, MAX_TEXTS);
                         }
-                        String attachment = str(c.get("attachmentUrl"));
-                        if (attachment != null) {
-                            addCapped(q.getImages(), attachment, MAX_IMAGES);
+                        String followUp = str(c.get("followUpValue"));
+                        if (followUp != null) {
+                            addCapped(q.getTexts(), (label != null ? label + ": " : "") + followUp, MAX_TEXTS);
+                        }
+                        if (c.get("attachmentUrls") instanceof List<?> files) {
+                            files.stream().map(String::valueOf)
+                                    .filter(u -> !u.toLowerCase(Locale.ROOT).matches(".*\\.pdf(\\?.*)?$"))
+                                    .forEach(u -> addCapped(q.getImages(), u, MAX_IMAGES));
                         }
                     }
                 }
@@ -221,7 +227,8 @@ public class QuestionStatsService {
             m.put("valueEn", v.getValueEn());
             m.put("inputType", v.getInputType());
             m.put("freeTextValue", v.getFreeTextValue());
-            m.put("attachmentUrl", v.getAttachmentUrl());
+            m.put("followUpValue", v.getFollowUpValue());
+            m.put("attachmentUrls", v.getAttachmentUrls());
             return m;
         }
         Map<String, Object> m = new HashMap<>();

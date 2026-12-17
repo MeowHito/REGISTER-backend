@@ -65,6 +65,7 @@ import com.actionth.membership.model.EventAddOn;
 import com.actionth.membership.model.ShirtType;
 import com.actionth.membership.model.EventQuestionSection;
 import com.actionth.membership.model.dto.EventQuestionSectionDto;
+import com.actionth.membership.model.dto.OptionFollowUp;
 import com.actionth.membership.repository.OrderDetailShirtRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -900,6 +901,7 @@ public class EventServiceImpl implements EventService {
 					opt.setValue(dtoO.getValue());
 					opt.setValueEn(dtoO.getValueEn());
 					opt.setInputType(dtoO.getInputType());
+					opt.setFollowUp(OptionFollowUp.clean(dtoO.getFollowUp()));
 					opt.setPosition(dtoO.getPosition());
 					opt.setSelectionField(f);
 					return opt;
@@ -960,6 +962,7 @@ public class EventServiceImpl implements EventService {
 				opt.setValue(dtoO.getValue());
 				opt.setValueEn(dtoO.getValueEn());
 				opt.setInputType(dtoO.getInputType());
+					opt.setFollowUp(OptionFollowUp.clean(dtoO.getFollowUp()));
 				opt.setPosition(dtoO.getPosition());
 				opt.setSelectionField(f);
 
@@ -1143,6 +1146,7 @@ public class EventServiceImpl implements EventService {
 												.value(opt.getValue())
 												.valueEn(opt.getValueEn())
 												.inputType(opt.getInputType())
+												.followUp(opt.getFollowUp())
 												.position(opt.getPosition())
 												.build())
 										.toList())
@@ -1193,6 +1197,7 @@ public class EventServiceImpl implements EventService {
 										.value(o.getValue())
 										.valueEn(o.getValueEn())
 										.inputType(o.getInputType())
+										.followUp(o.getFollowUp())
 										.position(o.getPosition())
 										.build()).toList())
 								.build()).toList())

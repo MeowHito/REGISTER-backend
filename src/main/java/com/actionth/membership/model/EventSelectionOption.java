@@ -10,6 +10,9 @@ import lombok.AllArgsConstructor;
 
 import javax.persistence.*;
 
+import com.actionth.membership.converter.OptionFollowUpConverter;
+import com.actionth.membership.model.dto.OptionFollowUp;
+
 @Entity
 @Data
 @NoArgsConstructor
@@ -31,4 +34,9 @@ public class EventSelectionOption extends StandardFields {
     private String inputType;
 
     private int position;
+
+    /** What the runner is asked next when they pick this answer; null = nothing. */
+    @Convert(converter = OptionFollowUpConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private OptionFollowUp followUp;
 }

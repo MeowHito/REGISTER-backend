@@ -38,7 +38,8 @@ public final class AnswerUtils {
     private static String single(Object rawValue) {
         String value = "";
         String freeText = null;
-        String attachment = null;
+        String followUp = null;
+        List<?> files = null;
         boolean isFreeText = false;
 
         if (rawValue == null) {
@@ -48,15 +49,17 @@ public final class AnswerUtils {
             value = dto.getValue() != null ? dto.getValue() : "";
             isFreeText = "FREE_TEXT".equals(dto.getInputType());
             freeText = dto.getFreeTextValue();
-            attachment = dto.getAttachmentUrl();
+            followUp = dto.getFollowUpValue();
+            files = dto.getAttachmentUrls();
         } else if (rawValue instanceof Map<?, ?> map) {
             Object valueObj = map.get("value");
             value = valueObj != null ? valueObj.toString() : "";
             isFreeText = "FREE_TEXT".equals(map.get("inputType"));
             Object freeTextObj = map.get("freeTextValue");
             freeText = freeTextObj != null ? freeTextObj.toString() : null;
-            Object attachmentObj = map.get("attachmentUrl");
-            attachment = attachmentObj != null ? attachmentObj.toString() : null;
+            Object followUpObj = map.get("followUpValue");
+            followUp = followUpObj != null ? followUpObj.toString() : null;
+            files = map.get("attachmentUrls") instanceof List<?> l ? l : null;
         } else {
             return rawValue.toString();
         }
@@ -64,8 +67,12 @@ public final class AnswerUtils {
         if (isFreeText && freeText != null && !freeText.isEmpty()) {
             value = value.isEmpty() ? freeText : value + "; " + freeText;
         }
-        if (attachment != null && !attachment.isBlank()) {
-            value = value.isEmpty() ? attachment : value + " (รูป: " + attachment + ")";
+        if (followUp != null && !followUp.isBlank()) {
+            value = value.isEmpty() ? followUp : value + " (" + followUp + ")";
+        }
+        if (files != null && !files.isEmpty()) {
+            String urls = files.stream().map(String::valueOf).collect(Collectors.joining(" , "));
+            value = value.isEmpty() ? urls : value + " (ไฟล์: " + urls + ")";
         }
         return value;
     }

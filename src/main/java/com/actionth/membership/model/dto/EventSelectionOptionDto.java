@@ -15,4 +15,5 @@ public class EventSelectionOptionDto {
     private String valueEn;
     private String inputType;
     private int position;
+    private OptionFollowUp followUp;
 }

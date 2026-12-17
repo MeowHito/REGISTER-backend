@@ -396,6 +396,7 @@ public class ParticipantServiceImpl implements ParticipantService {
                                 .value(opt.getValue())
                                 .valueEn(opt.getValueEn())
                                 .inputType(opt.getInputType())
+                                .followUp(opt.getFollowUp())
                                 .position(opt.getPosition())
                                 .build())
                         .toList())
