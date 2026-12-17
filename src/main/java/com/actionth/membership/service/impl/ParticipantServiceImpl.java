@@ -653,11 +653,12 @@ public class ParticipantServiceImpl implements ParticipantService {
     /**
      * Money per participant row. Registration price, add-ons and shipping belong to the runner
      * (per-order add-ons sit on the order's first applicant, see {@link AddOnUtils#forParticipant});
-     * discount, fee and the amount paid are order totals, so they appear on the first applicant
-     * only and a column sum still equals what was collected.
+     * discount and the order total appear on the first applicant only, so a column sum never double
+     * counts. Organizers download this file and must not see Action's service fee: there is no fee
+     * column, and the total is what was paid minus the fee (the paid amount would give it away).
      */
     private static final String[] MONEY_COLUMNS = { "ค่าสมัคร (บาท)", "สินค้าเสริม (บาท)", "ค่าจัดส่ง (บาท)",
-            "ส่วนลดคูปองของออเดอร์ (บาท)", "ค่าธรรมเนียมของออเดอร์ (บาท)", "ยอดชำระทั้งออเดอร์ (บาท)",
+            "ส่วนลดคูปองของออเดอร์ (บาท)", "ยอดรวมทั้งออเดอร์ (บาท)",
             "ช่องทางชำระเงิน", "วันที่ชำระเงิน" };
 
     private static void addMoneyCells(List<Object> row, OrderDetail participant) {
@@ -671,13 +672,19 @@ public class ParticipantServiceImpl implements ParticipantService {
         row.add(money(addOns));
         row.add(money(participant.getShippingFee()));
         row.add(first && order != null ? money(order.getCouponDiscount()) : "");
-        row.add(first && order != null ? money(order.getFee()) : "");
-        row.add(first && order != null ? money(order.getTotalAmountWithFee()) : "");
+        row.add(first && order != null ? money(totalWithoutFee(order)) : "");
         row.add(order != null ? Objects.toString(order.getPaymentMethod(), "") : "");
         row.add(order != null && order.getPaymentDateTime() != null
                 ? order.getPaymentDateTime().atZoneSameInstant(java.time.ZoneId.of("Asia/Bangkok"))
                         .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
                 : "");
+    }
+
+    private static Double totalWithoutFee(Orders order) {
+        if (order.getTotalAmountWithFee() == null) {
+            return null;
+        }
+        return order.getTotalAmountWithFee() - (order.getFee() != null ? order.getFee() : 0.0);
     }
 
     /** A number cell (rounded to satang) so the sheet can be summed; 0 when the value is missing. */
